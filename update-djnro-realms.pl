@@ -121,7 +121,7 @@ while (my $realm = $sth->fetchrow_hashref) {
     next if grep { $_ eq $realm->{'realm'} } @{$c->{'excludeRealms'}};
     printf(STDERR "REALM %s\n", $realm->{'realm'}) if defined $c->{'verbose'};
 
-    my $defangedRealm = lc($realm->{'realm'}); $defangedRealm =~ s/\W+/_/g;
+    my $defangedRealm = lc($realm->{'realm'}); $defangedRealm =~ s/[^a-z0-9\-]+/_/gi;
     my $regexRealm = $realm->{'realm'}; $regexRealm =~ s/\./\\./g; $regexRealm =~ s/\*/.+/;
     my $defangedPassword = $realm->{'pass'}; $defangedPassword =~ s/([#;])/\\$1/g;
 
