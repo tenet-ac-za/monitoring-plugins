@@ -264,18 +264,27 @@ unless (@radsecservers) {
 
                     # attempt to send a RADIUS request over the socket
                     if ($np->opts->statusserver) {
+                        my $request_authenticator = pack('H*', '8a54f4686fb394c52866e302185d0623');
+                        # HMAC-MD5 of this packet with a zeroed Message-Authenticator, using "radsec".
+                        my $message_authenticator = pack('H*', '4c20694fead996a59dabc1dba9d81135');
                         $client->syswrite(
-                            pack('CCna[16]',
+                            pack('CCna[16]CCa[16]',
                                 12, # code = Status-Server
-                                1,  # identifier
-                                20, # len
-                                int(rand(2**128)) # authenticator
-                            ), 20
+                                218, # identifier
+                                38, # len
+                                $request_authenticator,
+                                80, # Attribute Type = Message-Authenticator
+                                18, # Attribute Length
+                                $message_authenticator,
+                            ), 38
                         );
                         # Sleep for 250 milliseconds
                         select(undef, undef, undef, 0.25);
-                        if(! defined $client->sysread(my $buf, 40)) {
-                            $np->add_message(CRITICAL, sprintf('%sStatus-Server: %s', $prefix, $SSL_ERROR));
+                        my $res = $client->sysread(my $buf, 40);
+                        if(! defined $res) {
+                            $np->add_message(WARNING, sprintf('%sStatus-Server: %s', $prefix, $SSL_ERROR));
+                        } elsif($res < 20) {
+                            $np->add_message(CRITICAL, sprintf('%sStatus-Server: expected at least 20 bytes, got %d', $prefix, $res));
                         } elsif((unpack('CCna[16]', $buf))[0] != 2) { # Access-Accept
                             # NB! we don't even attempt to validate the message authenticator
                             # we just check we get a RADIUS response with a (possibly) valid code
